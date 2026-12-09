@@ -17,6 +17,21 @@ The `/project-conventions` skill is auto-activated on code edits (PreToolUse gua
 
 ## Workflow (OpenSpec-first)
 
+### FT customized live deployment
+
+- FT's customized `clb.firsttouch.ai` version is maintained in the developer's
+  fork `https://github.com/e1ektr0/codex-lb`, on the existing **`exilion-live`**
+  branch. Continue that branch for fixes to our version; do not create/push a
+  new task branch by default.
+- Verify remote URLs before committing/pushing: `e1ektr0` is the fork alias in
+  this workspace, while `origin` may be upstream `Soju06/codex-lb`.
+- Commit/push to the fork only when authorized. Do not push or merge FT-specific
+  fixes into upstream without a separate request.
+- Preserve the pinned live runtime and existing local patches. A hotfix does
+  not authorize upgrading to upstream `latest`.
+- Follow the workspace `codex-lb-update` skill for SSM deployment, Compose
+  backup/rollback, container-local readiness and public verification.
+
 This repo uses **OpenSpec as the primary workflow and SSOT** for change-driven development.
 
 ### How to work (default)
