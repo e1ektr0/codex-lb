@@ -359,6 +359,29 @@ def test_chat_reasoning_effort_maps_to_responses_reasoning():
     assert reasoning_map.get("effort") == "high"
 
 
+@pytest.mark.parametrize("effort", ["none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra"])
+def test_chat_scalar_reasoning_maps_to_responses_reasoning(effort):
+    request = ChatCompletionsRequest.model_validate(
+        {"model": "gpt-6.2-sol", "messages": [{"role": "user", "content": "hi"}], "reasoning": effort}
+    )
+
+    assert request.to_responses_request().to_payload()["reasoning"] == {"effort": effort}
+
+
+def test_chat_scalar_reasoning_normalizes_case_and_wins_over_effort_alias():
+    request = ChatCompletionsRequest.model_validate(
+        {
+            "model": "gpt-6.2-sol",
+            "input": "hi",
+            "reasoning": " HIGH ",
+            "reasoning_effort": "low",
+            "reasoningSummary": "auto",
+        }
+    )
+
+    assert request.to_responses_request().to_payload()["reasoning"] == {"effort": "high", "summary": "auto"}
+
+
 def test_chat_reasoning_effort_merges_with_reasoning_metadata():
     request = ChatCompletionsRequest.model_validate(
         {

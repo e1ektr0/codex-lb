@@ -57,6 +57,7 @@ _COMPACT_INLINE_IMAGE_DATA_URL_RE = re.compile(r"""data:image/[^,\s]+,[^\s"'<>]+
 _GOAL_CONTINUATION_CONTEXT_PREFIX = '<codex_internal_context source="goal">'
 _PLAN_MODE_CONTEXT_PREFIX = "<collaboration_mode># Plan Mode"
 _EXPLICIT_PROMPT_CACHE_CONTENT_TYPES = frozenset({"input_text", "input_image", "input_file"})
+_SCALAR_REASONING_EFFORTS = frozenset({"none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra"})
 
 
 def _json_mapping_or_none(value: JsonValue) -> Mapping[str, JsonValue] | None:
@@ -1823,9 +1824,13 @@ def normalize_reasoning_aliases(payload: MutableJsonObject) -> None:
     provider_thinking = payload.pop("thinking", None)
     provider_enable_thinking = payload.pop("enable_thinking", None)
 
-    reasoning_payload = _json_mapping_or_none(payload.get("reasoning"))
+    raw_reasoning = payload.get("reasoning")
+    reasoning_payload = _json_mapping_or_none(raw_reasoning)
+    reasoning_map: MutableJsonObject
     if reasoning_payload is not None:
-        reasoning_map: MutableJsonObject = dict(reasoning_payload.items())
+        reasoning_map = dict(reasoning_payload.items())
+    elif isinstance(raw_reasoning, str) and raw_reasoning.strip().lower() in _SCALAR_REASONING_EFFORTS:
+        reasoning_map = {"effort": raw_reasoning.strip().lower()}
     else:
         reasoning_map = {}
 

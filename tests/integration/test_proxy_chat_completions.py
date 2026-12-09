@@ -61,6 +61,65 @@ async def test_v1_chat_completions_stream(async_client, monkeypatch):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("stream", [True, False])
+async def test_v1_chat_completions_cursor_scalar_reasoning(async_client, monkeypatch, stream, caplog):
+    auth_json = _make_auth_json("acc_cursor_reasoning", "cursor-reasoning@example.com")
+    imported = await async_client.post(
+        "/api/accounts/import",
+        files={"auth_json": ("auth.json", json.dumps(auth_json), "application/json")},
+    )
+    assert imported.status_code == 200
+    forwarded_reasoning = []
+
+    async def fake_stream(payload, headers, access_token, account_id, base_url=None, raise_for_status=False):
+        forwarded_reasoning.append(payload.to_payload()["reasoning"])
+        yield 'data: {"type":"response.output_text.delta","delta":"hi"}\n\n'
+        yield 'data: {"type":"response.completed","response":{"id":"resp_cursor_reasoning"}}\n\n'
+
+    monkeypatch.setattr(proxy_module, "core_stream_responses", fake_stream)
+    response = await async_client.post(
+        "/v1/chat/completions",
+        json={
+            "model": "gpt-6.2-sol",
+            "messages": [{"role": "user", "content": "hi"}],
+            "reasoning": "high",
+            "stream": stream,
+        },
+        headers={"user-agent": "Cursor/3.33.38"},
+    )
+
+    assert response.status_code == 200
+    assert forwarded_reasoning == [{"effort": "high"}]
+    if stream:
+        assert "chat.completion.chunk" in response.text
+        assert "data: [DONE]" in response.text
+    else:
+        assert response.json()["object"] == "chat.completion"
+        assert response.json()["choices"][0]["message"]["content"] == "hi"
+    assert "chat_validation_diagnostic" not in caplog.text
+    assert "responses_validation_diagnostic" not in caplog.text
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("reasoning", ["unknown", "", True, [], 3])
+async def test_v1_chat_completions_invalid_scalar_reasoning_keeps_error(async_client, reasoning):
+    response = await async_client.post(
+        "/v1/chat/completions",
+        json={"model": "gpt-6.2-sol", "messages": [{"role": "user", "content": "hi"}], "reasoning": reasoning},
+    )
+
+    assert response.status_code == 400
+    assert response.json() == {
+        "error": {
+            "message": "Invalid request payload",
+            "type": "invalid_request_error",
+            "code": "invalid_request_error",
+            "param": "reasoning",
+        }
+    }
+
+
+@pytest.mark.asyncio
 async def test_v1_chat_completions_stream_truncated_eof_emits_error_and_done(async_client, monkeypatch):
     # #given
     email = "chat-stream-truncated@example.com"
